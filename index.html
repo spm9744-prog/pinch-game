@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>찌찌 떼기</title>
+<meta name="claude:search" content="서울 골목을 배경으로 한 3D 코믹 추격 액션 게임. 한 번에 5명씩 나타나는 동네 건달 NPC를 방향키와 스페이스바로 쫓아가 A 키로 꼬집고, 길게 눌러 새총처럼 당겼다가 놓아 날려 보낸다. 해질녘 빌라촌, 한글 간판, 전봇대가 있는 저폴리 3D 그래픽. 슬랩스틱 아케이드 게임.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d24; color: #fff;
+    font-family: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hide { display: none !important; }
+  .title-font { font-family: "Black Han Sans", "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel { position: absolute; background: rgba(18, 20, 26, 0.66); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(4px); }
+  #stats { top: 14px; left: 14px; min-width: 170px; }
+  #stats .label { font-size: 12px; color: #ffd98c; letter-spacing: 0.04em; }
+  #score { font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #stats .row { display: flex; gap: 14px; font-size: 14px; margin-top: 4px; color: #e4e6ea; }
+  #stats b { color: #fff; font-weight: normal; font-variant-numeric: tabular-nums; }
+  #stambox { margin-top: 8px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.16); overflow: hidden; }
+  #stamina { height: 100%; width: 100%; background: #4ad3ff; }
+  #stamina.low { background: #ff6b4a; }
+  #minimap { position: absolute; top: 14px; right: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); }
+  #tip { bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 17px; white-space: nowrap; }
+  #tip:empty { display: none; }
+  #music { top: 178px; right: 14px; pointer-events: auto; cursor: pointer; color: #fff; font: inherit; font-size: 13px; padding: 6px 12px; }
+  #music.off { color: #9aa0a8; }
+  #keys { bottom: 18px; left: 14px; font-size: 13px; line-height: 1.7; color: #e4e6ea; }
+  kbd { display: inline-block; min-width: 18px; text-align: center; padding: 0 6px; border-radius: 5px; background: #f3f1ea; color: #1b1d24; font-family: inherit; font-size: 12px; box-shadow: 0 2px 0 #9a968c; margin-right: 2px; }
+  #banner { position: absolute; top: 17%; left: 50%; transform: translate(-50%, -12px); font-size: clamp(20px, 3.4vw, 34px); padding: 8px 22px; border-radius: 999px;
+    background: rgba(200, 40, 34, 0.92); border: 2px solid #ffe14a; opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  #banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #power { position: absolute; bottom: 82px; left: 50%; transform: translateX(-50%); width: min(420px, 70vw); opacity: 0; transition: opacity .15s; }
+  #power.show { opacity: 1; }
+  #power .cap { text-align: center; font-size: 18px; margin-bottom: 5px; text-shadow: 0 2px 4px #000; }
+  #powerbar { height: 20px; border-radius: 10px; background: rgba(0,0,0,0.55); border: 2px solid #fff; overflow: hidden; }
+  #powerfill { height: 100%; width: 0; background: linear-gradient(90deg, #ffe14a, #ff8a2a 60%, #ff2a2a); }
+  #power.max #powerbar { animation: shake .08s infinite; border-color: #ffe14a; }
+  @keyframes shake { 0% { transform: translate(2px, 0); } 50% { transform: translate(-2px, 1px); } 100% { transform: translate(1px, -1px); } }
+  #arrow { position: absolute; width: 0; height: 0; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-left: 26px solid #ff3b3b; filter: drop-shadow(0 0 4px #000); display: none; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.go { animation: flash .22s ease-out; }
+  @keyframes flash { 0% { opacity: .75; } 100% { opacity: 0; } }
+
+  #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .float { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
+  .bubble { background: #fff; color: #1b1d24; padding: 5px 12px; border-radius: 14px; font-size: 17px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .score { color: #ffe14a; font-size: 24px; text-shadow: 0 2px 0 #7a2a00, 0 0 8px rgba(0,0,0,.6); }
+  .score.big { font-size: 40px; }
+  .impact { color: #fff; font-size: 46px; font-family: "Black Han Sans", "Jua", sans-serif; text-shadow: 3px 3px 0 #d92a2a, -2px -2px 0 #d92a2a, 0 0 12px rgba(0,0,0,.5); }
+  .hint { color: #fff; font-size: 18px; text-shadow: 0 2px 4px #000; }
+
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer;
+    background: radial-gradient(ellipse at center, rgba(15,16,22,0.35), rgba(15,16,22,0.82)); padding: 20px; }
+  #start h1 { font-size: clamp(64px, 14vw, 150px); margin: 0; line-height: 1; color: #ffe14a; text-shadow: 5px 5px 0 #d92a2a, 10px 10px 0 rgba(0,0,0,.45); letter-spacing: 0.02em; }
+  #start .sub { font-size: clamp(18px, 2.6vw, 26px); margin: 14px 0 26px; }
+  #start .how { display: grid; grid-template-columns: auto auto; gap: 8px 18px; text-align: left; font-size: 16px; background: rgba(18,20,26,0.7); padding: 16px 22px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); }
+  #start .how span:nth-child(odd) { text-align: right; }
+  #start .go { margin-top: 26px; font-size: 22px; padding: 12px 30px; border-radius: 999px; background: #d92a2a; border: 2px solid #ffe14a; animation: pulse 1.1s ease-in-out infinite; }
+  #start.loading .go { display: none; }
+  #loading { margin-top: 26px; font-size: 18px; color: #ffd98c; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  #start .note { margin-top: 14px; font-size: 13px; color: #c9ccd2; }
+
+  #touch { display: none; position: fixed; inset: auto 0 0 0; height: 0; pointer-events: none; }
+  #touch button { position: absolute; pointer-events: auto; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(18,20,26,.55); color: #fff; font: inherit; font-size: 20px; touch-action: none; }
+  @media (pointer: coarse) { #touch { display: block; } #keys { display: none; } #tip { bottom: 200px; font-size: 14px; } #power { bottom: 250px; } }
+  @media (max-width: 640px) { #keys { display: none; } #minimap { width: 104px; height: 104px; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="floats"></div>
+
+<div id="hud" class="hide">
+  <div id="stats" class="panel">
+    <div class="label">점수</div>
+    <div id="score" class="title-font">0</div>
+    <div class="row"><span>K.O. <b id="ko">0</b></span><span>남은 건달 <b id="left">5</b></span></div>
+    <div class="row"><span>최고 <b id="best">0</b></span></div>
+    <div id="stambox" title="전력질주 체력"><div id="stamina"></div></div>
+  </div>
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="banner" class="title-font"></div>
+  <div id="power"><div class="cap title-font">쭈우우욱—</div><div id="powerbar"><div id="powerfill"></div></div></div>
+  <div id="arrow"></div>
+  <div id="keys" class="panel">
+    <div><kbd>↑</kbd><kbd>↓</kbd> 이동 &nbsp; <kbd>←</kbd><kbd>→</kbd> 방향</div>
+    <div><kbd>SPACE</kbd> 전력질주</div>
+    <div><kbd>A</kbd> 꼬집기 &nbsp; <kbd>A</kbd> 길게 → 떼면 새총</div>
+    <div><kbd>M</kbd> 음악 켜기/끄기</div>
+  </div>
+  <div id="tip" class="panel"></div>
+  <button id="music" class="panel">♪ 음악 켜짐 (M)</button>
+</div>
+<div id="flash"></div>
+
+<div id="touch">
+  <button data-key="ArrowLeft" style="left:14px;bottom:70px">←</button>
+  <button data-key="ArrowUp" style="left:78px;bottom:126px">↑</button>
+  <button data-key="ArrowDown" style="left:78px;bottom:14px">↓</button>
+  <button data-key="ArrowRight" style="left:142px;bottom:70px">→</button>
+  <button data-key="Space" style="right:90px;bottom:30px;font-size:14px">질주</button>
+  <button data-key="KeyA" style="right:16px;bottom:90px;width:72px;height:72px;background:rgba(217,42,42,.75)">A</button>
+</div>
+
+<div id="start" class="loading">
+  <h1 class="title-font">찌찌 떼기</h1>
+  <div class="sub">어깨빵의 대가는 새총이다.</div>
+  <div class="how">
+    <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span><span>이동 / 방향 전환</span>
+    <span><kbd>SPACE</kbd></span><span>전력질주 (체력 소모)</span>
+    <span><kbd>A</kbd> 짧게</span><span>꼬집기 — 보너스 배율 상승</span>
+    <span><kbd>A</kbd> 길게 → 떼기</span><span>쭉 당겼다가 새총 발사!</span>
+  </div>
+  <div id="loading">동네 짓는 중…</div>
+  <div class="go title-font">클릭 또는 Enter로 시작</div>
+  <div class="note">건달이 한 번에 5명씩 나타납니다. 어깨를 치고 도망가는 패거리를 모두 쓰러뜨리세요. 만화적 슬랩스틱 게임입니다.</div>
+</div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
