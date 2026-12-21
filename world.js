@@ -42,7 +42,7 @@ function speckle(ctx, w, h, n, alpha) {
 }
 
 // ---------- 이미지(생성형 AI 텍스처) ----------
-const IMG_NAMES = ['fac_brick', 'fac_tile', 'fac_granite', 'fac_pink', 'fac_brick2', 'shop_a', 'shop_b', 'entrance', 'apt', 'skyline', 'asphalt', 'paver'];
+const IMG_NAMES = ['fac_brick', 'fac_tile', 'fac_granite', 'fac_pink', 'fac_brick2', 'shop_a', 'shop_b', 'entrance', 'apt', 'apt_ms', 'skyline', 'asphalt', 'paver'];
 export function loadImages() {
   return Promise.all(IMG_NAMES.map((n) => new Promise((res) => {
     const im = new Image();
@@ -347,15 +347,15 @@ function wallTex() {
 
 // ---------- 월드 ----------
 const SHOPS = [
-  ['할매 손칼국수', '#c8322b', '#fff7dd'], ['행복 세탁소', '#2a66b8', '#ffffff'], ['24시 동네편의점', '#1d8f57', '#ffffff'],
-  ['엄마손 분식', '#f2a71b', '#3a1d00'], ['복덕방 부동산', '#f5f0dc', '#1d3f8f'], ['별빛 노래연습장', '#6b2fa8', '#ffe86b'],
+  ['신현리 손칼국수', '#c8322b', '#fff7dd'], ['모닝 세탁소', '#2a66b8', '#ffffff'], ['신현 할인마트', '#1d8f57', '#ffffff'],
+  ['엄마손 분식', '#f2a71b', '#3a1d00'], ['태재 부동산', '#f5f0dc', '#1d3f8f'], ['별빛 노래연습장', '#6b2fa8', '#ffe86b'],
   ['옛날 통닭 호프', '#e0621b', '#fff3c4'], ['머리하는 날 미용실', '#e55a9b', '#ffffff'], ['번개 PC방', '#15171c', '#54e0ff'],
-  ['새봄 약국', '#ffffff', '#1c8a4a'], ['만물 철물점', '#2f5d3a', '#f6e58d'], ['골목 정육점', '#b0202a', '#ffffff'],
-  ['참맛 김밥', '#ff7a1a', '#ffffff'], ['달동네 커피', '#3b2a22', '#f1d9a8'], ['청춘 포차', '#1f2a5c', '#ff6b6b'],
-  ['으뜸 반찬가게', '#4a8f2a', '#ffffff'], ['수선의 달인', '#7a5230', '#ffe9c2'], ['튼튼 태권도', '#0e4fa3', '#ffd21f'],
-  ['동네 빵집', '#f3e2c0', '#6b3d1a'], ['싱싱 청과', '#3aa13a', '#fff36b'], ['제일 열쇠 도장', '#ffd400', '#111111'],
-  ['한방 삼계탕', '#7b1f1f', '#ffd98c'], ['당구 클럽', '#0d5c4a', '#ffffff'], ['호호 만두', '#d9412b', '#fff'],
-  ['코인 빨래방', '#27b5c9', '#ffffff'], ['우리 문구', '#ffcf3f', '#c22'], ['순대국 전문', '#8a2d1c', '#fff2d0'],
+  ['새봄 약국', '#ffffff', '#1c8a4a'], ['오포 철물건재', '#2f5d3a', '#f6e58d'], ['신현 정육식당', '#b0202a', '#ffffff'],
+  ['참맛 김밥', '#ff7a1a', '#ffffff'], ['태재고개 커피', '#3b2a22', '#f1d9a8'], ['문형산 등산용품', '#1f2a5c', '#ff6b6b'],
+  ['능평 반찬가게', '#4a8f2a', '#ffffff'], ['수선의 달인', '#7a5230', '#ffe9c2'], ['튼튼 태권도', '#0e4fa3', '#ffd21f'],
+  ['동네 빵집', '#f3e2c0', '#6b3d1a'], ['싱싱 청과', '#3aa13a', '#fff36b'], ['분당 가는 길 공인중개사', '#ffd400', '#111111'],
+  ['한방 삼계탕', '#7b1f1f', '#ffd98c'], ['수학의 숲 학원', '#0d5c4a', '#ffffff'], ['호호 만두', '#d9412b', '#fff'],
+  ['코인 빨래방', '#27b5c9', '#ffffff'], ['새싹 미술교습소', '#ffcf3f', '#c22'], ['광주 순대국', '#8a2d1c', '#fff2d0'],
 ];
 
 export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
@@ -523,11 +523,15 @@ export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
   let shopI = 0;
   const lampSpots = [];
   const propQueue = [];
+  // 현대모닝사이드 1차 단지가 차지하는 블록 (북쪽 두 줄)
+  const APT_BLOCKS = new Set(['-45,-45', '-15,-45', '15,-45', '45,-45', '15,-15', '45,-15']);
+  const aptQueue = [];
   const blockCenters = [-45, -15, 15, 45];
   for (const cx of blockCenters) for (const cz of blockCenters) {
     colliders.push({ minX: cx - 12, maxX: cx + 12, minZ: cz - 12, maxZ: cz + 12 });
     // 보도 슬래브 + 경계석
     box(24, 0.14, 24, [curbMat, curbMat, paveMat, curbMat, curbMat, curbMat], cx, 0.07, cz, scene, false);
+    if (APT_BLOCKS.has(cx + ',' + cz)) { aptQueue.push([cx, cz]); propQueue.push([cx, cz, true]); lampSpots.push([cx + 12.6, cz + 12.6]); continue; }
     for (const qx of [-1, 1]) for (const qz of [-1, 1]) {
       const W = rr(9.6, 10.4), half = W / 2;
       const bx = cx + qx * 5.7, bz = cz + qz * 5.7;
@@ -589,14 +593,14 @@ export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
   }
 
   // --- 소품 ---
-  function placeProps(cx, cz) {
+  function placeProps(cx, cz, aptBlock = false) {
     const edges = [['px', 1, 0], ['nx', -1, 0], ['pz', 0, 1], ['nz', 0, -1]];
     for (const [, ex, ez] of edges) {
-      const n = 3 + Math.floor(rnd() * 3);
+      const n = aptBlock ? 1 : 3 + Math.floor(rnd() * 3);
       for (let i = 0; i < n; i++) {
         const t = rr(-10, 10);
         const x = cx + ex * 11.4 + (ez ? t : 0), z = cz + ez * 11.4 + (ex ? t : 0);
-        const kind = pick(['trash', 'pots', 'cone', 'vending', 'clothes', 'tree', 'pots', 'table', 'bike', 'trash', 'cone']);
+        const kind = aptBlock ? 'tree' : pick(['trash', 'pots', 'cone', 'vending', 'clothes', 'tree', 'pots', 'table', 'bike', 'trash', 'cone']);
         prop(kind, x, z, Math.atan2(ex, ez));
       }
       // 주차된 차
@@ -693,10 +697,15 @@ export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
     colliders.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
   }
 
-  for (const [cx, cz] of propQueue) placeProps(cx, cz);
+  for (const [cx, cz, ab] of propQueue) placeProps(cx, cz, ab);
 
   // --- 전봇대, 전선, 가로등 ---
   const poleMat = M({ color: 0x8b877f, roughness: 0.9 });
+  const roadSign = canvasTex(256, 64, (ctx) => {
+    ctx.fillStyle = '#1f4fa8'; ctx.fillRect(0, 0, 256, 64); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(3, 3, 250, 58);
+    ctx.fillStyle = '#fff'; ctx.font = `34px ${SIGN_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('신현로', 92, 28);
+    ctx.font = '15px sans-serif'; ctx.fillText('Sinhyeon-ro', 92, 52); ctx.font = `26px ${SIGN_FONT}`; ctx.fillText('65', 205, 34);
+  });
   const glow = glowTex();
   const wirePts = [];
   const poles = [];
@@ -704,6 +713,10 @@ export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
     const px = cx + 12.5, pz = cz + 12.5;
     poles.push([px, pz]);
     add(new THREE.CylinderGeometry(0.14, 0.19, 9.5, 10), poleMat, px, 4.75, pz);
+    if (cz === -15) { // 큰길(신현로) 도로명판
+      const rm = new THREE.MeshBasicMaterial({ map: roadSign });
+      const pl = box(1.9, 0.5, 0.05, [poleMat, poleMat, poleMat, poleMat, rm, rm], px + 1.1, 3.3, pz, scene, false);
+    }
     box(2.2, 0.1, 0.1, metal, px, 8.9, pz); box(0.1, 0.1, 1.8, metal, px, 8.3, pz);
     if (rnd() < 0.6) add(new THREE.CylinderGeometry(0.28, 0.28, 0.8, 10), M({ color: 0x9ea2a6, roughness: 0.5, metalness: 0.4 }), px + 0.45, 7.5, pz);
     // 전단지 띠
@@ -742,14 +755,71 @@ export function buildWorld(scene, renderer, imgs = {}, mdl = null) {
   const aptMat = M({ map: apt.map, emissiveMap: apt.emissive, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.8 });
   const aptTop = M({ color: 0xb7b3ab, roughness: 0.9 });
   const numTex = (n) => canvasTex(128, 64, (ctx) => { ctx.fillStyle = '#c9c6bf'; ctx.fillRect(0, 0, 128, 64); ctx.fillStyle = '#31507a'; ctx.font = `44px ${SIGN_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, 64, 34); });
+  // --- 현대모닝사이드 1차 (2002년 입주, 15층 판상형) ---
+  const msFront = (imgs.apt_ms ? (() => { const t = imgTex(imgs.apt_ms); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t; })() : apt.map);
+  const msMat = M({ map: msFront, roughness: 0.85 });
+  if (imgs.apt_ms) { const em = warmEmissive(imgs.apt_ms); em.wrapS = em.wrapT = THREE.RepeatWrapping; em.repeat.set(2, 2); msMat.emissiveMap = em; msMat.emissive.set(0xffffff); msMat.emissiveIntensity = 0.5; }
+  const gableMat = (n) => M({ roughness: 0.9, map: canvasTex(256, 1024, (ctx) => {
+    ctx.fillStyle = '#e9e1cf'; ctx.fillRect(0, 0, 256, 1024);
+    ctx.fillStyle = '#c4703f'; ctx.fillRect(0, 0, 34, 1024); ctx.fillStyle = '#d9a071'; ctx.fillRect(34, 0, 10, 1024);
+    for (let y = 60; y < 1024; y += 68) { ctx.fillStyle = 'rgba(0,0,0,0.05)'; ctx.fillRect(0, y, 256, 2); }
+    for (let y = 300; y < 1000; y += 68) { ctx.fillStyle = '#5d6b78'; ctx.fillRect(170, y, 40, 34); }
+    ctx.fillStyle = '#2b4f8a'; ctx.textAlign = 'center'; ctx.font = `30px ${SIGN_FONT}`; ctx.fillText('현 대', 140, 70);
+    ctx.font = `36px ${SIGN_FONT}`; ctx.fillText('모닝사이드', 146, 112);
+    ctx.fillStyle = '#c4703f'; ctx.font = `92px ${SIGN_FONT}`; ctx.fillText(String(n), 146, 215);
+    speckle(ctx, 256, 1024, 900, 0.05);
+  }) });
+  const hedgeMat = M({ color: 0x2f5a2c, roughness: 1 }), lotMat = M({ color: 0x3b3d42, roughness: 0.95 }), stoneMat = M({ color: 0x8d8a84, roughness: 0.85 });
+  const ivory = M({ color: 0xe6dfcf, roughness: 0.9 });
+  function tower(x, z, n, yaw = 0, W = 21, H = 42) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
+    const gm = gableMat(n);
+    box(W, H, 9.5, [gm, gm, aptTop, aptTop, msMat, msMat], 0, 0.14 + H / 2, 0, g);
+    box(W + 0.3, 0.9, 9.8, ivory, 0, H + 0.59, 0, g);
+    for (const sx of [-W / 4, W / 4]) { box(4.2, 3.4, 4.5, ivory, sx, H + 1.84, -1, g); box(2.6, 0.6, 1.9, M({ color: 0x2b4f8a, roughness: 0.6 }), sx, 2.9, 5.2, g); box(2.2, 2.5, 0.2, glass, sx, 1.4, 4.8, g, false); }
+    return g;
+  }
   let dong = 101;
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2 + 0.1, R = rr(92, 135);
-    const x = Math.cos(a) * R, z = Math.sin(a) * R, h = rr(38, 62), w = rr(20, 30);
-    const b = box(w, h, 11, [aptMat, aptMat, aptTop, aptTop, aptMat, aptMat], x, h / 2, z, scene, false);
+  for (const [cx, cz] of aptQueue) {
+    box(22.4, 0.02, 22.4, lotMat, cx, 0.15, cz, scene, false);
+    tower(cx, cz - 4.5, dong++);
+    // 생울타리 (정면은 출입구를 비워 둔다)
+    for (const [dx, dz, sx, sz] of [[0, -11.3, 22.6, 0.7], [-11.3, 0, 0.7, 22.6], [11.3, 0, 0.7, 22.6], [-7.2, 11.3, 8.2, 0.7], [7.2, 11.3, 8.2, 0.7]]) box(sx, 0.95, sz, hedgeMat, cx + dx, 0.6, cz + dz);
+    // 지상 주차장
+    for (let i = -3; i <= 3; i++) box(0.1, 0.01, 4.4, whiteMat, cx + i * 2.7, 0.165, cz + 6.6, scene, false);
+    const slots = [-2, -1, 0, 1, 2, 3].sort(() => rnd() - 0.5).slice(0, 2);
+    for (const i of slots) car(cx + i * 2.7 - 1.35, cz + 6.6, true, false);
+    tree(scene, cx - 9.2, cz + 2.5, rr(6.5, 8)); tree(scene, cx + 9.2, cz + 2.5, rr(6.5, 8));
+  }
+  // 정문: 단지 표지석 + 경비실 + 버스 정류장 (큰길 쪽)
+  {
+    const gx = 15, gz = -15 + 11.35;
+    const st = canvasTex(512, 128, (ctx) => {
+      ctx.fillStyle = '#8d8a84'; ctx.fillRect(0, 0, 512, 128); speckle(ctx, 512, 128, 2500, 0.12);
+      ctx.fillStyle = '#1d2a44'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `58px ${SIGN_FONT}`; ctx.fillText('현대모닝사이드 1차', 256, 66);
+    });
+    const sm = M({ map: st, roughness: 0.8 });
+    box(5.6, 1.5, 0.7, [stoneMat, stoneMat, stoneMat, stoneMat, sm, stoneMat], gx - 6.5, 0.9, gz + 0.35);
+    box(2.2, 2.5, 2.2, ivory, gx + 2.6, 1.4, gz - 1.3); box(2.6, 0.18, 2.6, M({ color: 0x2b4f8a, roughness: 0.6 }), gx + 2.6, 2.74, gz - 1.3); box(1.4, 0.9, 0.06, glass, gx + 2.6, 1.7, gz - 0.18, scene, false);
+    box(4.6, 0.08, 0.12, M({ color: 0xf2c21f, roughness: 0.6 }), gx - 0.2, 1.0, gz - 0.4); // 차단기
+    const bs = canvasTex(512, 256, (ctx) => {
+      ctx.fillStyle = '#f4f6f8'; ctx.fillRect(0, 0, 512, 256); ctx.fillStyle = '#1f4fa8'; ctx.fillRect(0, 0, 512, 70);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `40px ${SIGN_FONT}`; ctx.fillText('현대모닝사이드1차', 256, 50);
+      ctx.fillStyle = '#1a1a1a'; ctx.font = `30px ${SIGN_FONT}`; ctx.fillText('17 · 17-1 · 119 · 520 · 521 · 522', 256, 120);
+      ctx.fillStyle = '#c8322b'; ctx.fillText('광역 1150 · 1151 · 1500-2', 256, 168);
+      ctx.fillStyle = '#555'; ctx.font = '24px sans-serif'; ctx.fillText('분당 · 서울 방면', 256, 220);
+    });
+    const bm = new THREE.MeshBasicMaterial({ map: bs }), bx0 = 45 - 3, bz0 = -15 + 11.2;
+    box(4.4, 0.12, 1.7, metal, bx0, 2.6, bz0); for (const sx of [-2, 2]) box(0.1, 2.5, 0.1, metal, bx0 + sx, 1.39, bz0 - 0.7);
+    box(4, 1.7, 0.06, [metal, metal, metal, metal, bm, metal], bx0, 1.45, bz0 - 0.72, scene, false); box(3.4, 0.08, 0.45, metal, bx0, 0.6, bz0 - 0.4);
+  }
+  // 담장 너머 107~111동과 이웃 단지
+  [[-52, -92], [-22, -100], [10, -94], [40, -102], [72, -92]].forEach(([x, z]) => tower(x, z, dong++, 0, 24, 43));
+  for (let i = 0; i < 9; i++) {
+    const a = 0.25 + (i / 9) * Math.PI * 1.1, R = rr(105, 140);
+    const x = Math.cos(a) * R, z = Math.abs(Math.sin(a)) * R * 0.9 + 20, h = rr(34, 52), wd = rr(20, 28);
+    const b = box(wd, h, 11, [aptMat, aptMat, aptTop, aptTop, aptMat, aptMat], x, h / 2, z, scene, false);
     b.rotation.y = Math.round((Math.atan2(x, z) + Math.PI) / (Math.PI / 2)) * (Math.PI / 2);
-    const nm = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: numTex(String(dong++)) }));
-    nm.position.set(0, 0.42, 0.502); nm.scale.set(1 / w, 1 / h, 1); b.add(nm);
   }
   // 담장 뒤 나무
   for (let i = 0; i < 60; i++) {

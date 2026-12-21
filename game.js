@@ -229,7 +229,7 @@ function spawnWave() {
       tauntIn: 1.5 + i * 0.9 + Math.random() * 2, back: 'flee', fleeSpeed: Math.min(7.9, 6.0 + game.level * 0.22 + Math.random() * 0.4), y: 0, startFly: new THREE.Vector3(), lineI: 0, bounced: false,
     };
   });
-  banner(game.level === 1 ? `건달 ${WAVE}명이 동네에 나타났다…` : `${game.level}번째 패거리 ${WAVE}명 등장!`, 2.4);
+  banner(game.level === 1 ? `신현동에 건달 ${WAVE}명이 나타났다…` : `${game.level}번째 패거리 ${WAVE}명 등장!`, 2.4);
 }
 function removeThug(T) {
   scene.remove(T.person.group, T.marker, ...T.stars);
