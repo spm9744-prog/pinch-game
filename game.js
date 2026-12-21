@@ -208,7 +208,7 @@ const BUMP_LINES = ['어이쿠~ 미안~ ㅋ', '앞 좀 보고 다녀라~', '뭘 
 const TAUNTS = ['메롱~', '못 잡겠지~', '느려 터졌네 ㅋ', '헥헥… 아직이야?', '여기야 여기~', '어깨 아프냐? ㅋㅋ', '잡아봐라~ 용용 죽겠지', '그 다리로 뛰는 거야?', '에베베베~', '형이 한 수 가르쳐줄까?', '운동 좀 해라~'];
 const TAUNTS_HELD = ['야! 우리 형님 놔줘!', '어어, 그건 반칙이지!', '형님 버텨요!! ㅋㅋ', '다음은 나 아니지…?'];
 const OUCH = ['아얏!', '악!', '아 따가!', '으악!'];
-const STRETCH_LINES = ['어어어어…?!', '자, 잠깐만!!', '아아아악!!!', '놓지 마!! 놓지 마!!!'];
+const STRETCH_LINES = ['어어어…?!', '자, 잠깐만요!!', '혀, 형님 잘못했어요!!', '살려주세요오오!!!', '놓지 마!! 제발 놓지 마!!!'];
 
 function spawnWave() {
   // 플레이어에게서 먼 교차로 5곳에 한 명씩 등장
@@ -427,7 +427,7 @@ function updateThug(T, dt) {
         if (got < want * 0.5) moveWithCollision(T.pos, -bx * (want - got), -bz * (want - got));
       }
       player.heading = Math.atan2(-bx, -bz); T.heading = Math.atan2(bx, bz);
-      if (T.lineI < STRETCH_LINES.length && T.power > T.lineI * 0.3) { floatText(headPos(T), STRETCH_LINES[T.lineI], 1.0); T.lineI++; }
+      if (T.lineI < STRETCH_LINES.length && T.power > T.lineI * 0.24) { floatText(headPos(T), STRETCH_LINES[T.lineI], 1.0); T.lineI++; }
       sfx.stretch(Math.max(0.05, T.power));
       if (T.power >= 1) game.shake = Math.max(game.shake, 0.12);
       if (T.hold > 0.22 + 2.8 + 2.2) { T.state = 'snap'; T.t = 0; sfx.stretch(0); floatText(headPos(player, 2), '손에 쥐가…!', 0.9, 'hint'); }
@@ -465,7 +465,9 @@ function updateThug(T, dt) {
     per.armL.rotation.x = per.armR.rotation.x = 0;
     per.armL.rotation.z = -2.2 + Math.sin(T.t * 22) * 0.5; per.armR.rotation.z = 2.2 - Math.sin(T.t * 22 + 1) * 0.5;
     per.legL.rotation.x = -0.3; per.legR.rotation.x = -0.3;
-    per.headMat.color.lerpColors(per.baseSkin, RED, 0.25 + w * 0.75);
+    // 당길수록 새파랗게 질린다
+    per.headMat.color.lerpColors(per.baseSkin, T.state === 'snap' ? RED : PALE, T.state === 'snap' ? 0.6 : w * 0.85);
+    per.legL.rotation.x = -0.3 + Math.sin(T.t * 34) * 0.12 * w; per.legR.rotation.x = -0.3 - Math.sin(T.t * 34) * 0.12 * w;
   }
   if (T.state === 'down') {
     per.pivot.rotation.x = -Math.PI / 2; per.pivot.position.y = 0.24;
@@ -476,13 +478,14 @@ function updateThug(T, dt) {
       s.rotation.y = a * 2;
     });
   }
+  if (per.setFear) per.setFear(T.state === 'stretch' ? T.power : T.state === 'grabbed' ? 0 : (T.state === 'snap' || T.state === 'fly') ? 1 : T.state === 'down' ? 'ko' : null);
   if (T === held) updateBands();
   // 표적 마커
   const marker = T.marker;
   marker.visible = CATCHABLE.includes(T.state);
   marker.position.set(T.pos.x, 2.75 + Math.sin(game.time * 6) * 0.1, T.pos.z); marker.rotation.y += dt * 3;
 }
-const RED = new THREE.Color(0xff4a3a);
+const RED = new THREE.Color(0xff4a3a), PALE = new THREE.Color(0x9fc0f0);
 
 function updateBands() {
   const T = held, on = ['grabbed', 'stretch', 'snap'].includes(T.state);

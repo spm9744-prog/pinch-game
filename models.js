@@ -59,13 +59,56 @@ function prepChar(gltf, mesh, mat) {
     for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i) - x0) < 0.035 && Math.abs(pos.getY(i) - y0) < 0.035) z = Math.max(z, pos.getZ(i));
     return new THREE.Vector3(x0, y0, z + 0.004);
   });
+  // 얼굴 앞면(코 높이) — 표정 오버레이 위치
+  let nz = 0.08; const ny = 0.905 * H;
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) < 0.03 && Math.abs(pos.getY(i) - ny) < 0.025 * H) nz = Math.max(nz, pos.getZ(i));
+  const face = new THREE.Vector3(0, ny, nz + 0.014);
   let clip = gltf.animations[0] || null;
   if (clip) {
     clip = clip.clone();
     clip.tracks = clip.tracks.filter((t) => !t.name.endsWith('.scale'));
     for (const t of clip.tracks) if (t.name === 'Hips.position') { const v = t.values, x = v[0], z = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] = x; v[i + 2] = z; } }
   }
-  return { scene: gltf.scene, mat, H, chest, clip };
+  return { scene: gltf.scene, mat, H, chest, clip, face };
+}
+
+// ---------- 공포 표정 (만화식 얼굴 오버레이, 0~5단계 + KO) ----------
+const faceTex = {};
+function fearTex(s) {
+  if (faceTex[s]) return faceTex[s];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 300;
+  const x = c.getContext('2d'), ko = s === 'ko', n = ko ? 5 : s;
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  // 이마의 먹구름 줄
+  if (n >= 3) { x.strokeStyle = `rgba(40,60,150,${0.35 + (n - 3) * 0.2})`; x.lineWidth = 5; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(62 + i * 22, 6); x.lineTo(62 + i * 22, 22 + ((i * 7) % 3) * 9 + (n - 3) * 8); x.stroke(); } }
+  // 눈
+  const er = 17 + n * 4.5;
+  for (const sx of [-1, 1]) {
+    const ex = 128 + sx * 44, ey = 96;
+    if (ko) { x.strokeStyle = '#111'; x.lineWidth = 9; x.beginPath(); x.moveTo(ex - 20, ey - 20); x.lineTo(ex + 20, ey + 20); x.moveTo(ex + 20, ey - 20); x.lineTo(ex - 20, ey + 20); x.stroke(); continue; }
+    x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 5; x.beginPath(); x.ellipse(ex, ey, er * 0.92, er, 0, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = '#111'; x.beginPath(); x.arc(ex + sx * -3, ey + 2, Math.max(3, 12 - n * 2), 0, 7); x.fill();
+    if (n >= 4) { x.strokeStyle = 'rgba(200,30,30,0.7)'; x.lineWidth = 2; for (let k = 0; k < 5; k++) { const a = k * 1.3 + sx; x.beginPath(); x.moveTo(ex + Math.cos(a) * er * 0.85, ey + Math.sin(a) * er * 0.9); x.lineTo(ex + Math.cos(a + 0.3) * er * 0.45, ey + Math.sin(a + 0.3) * er * 0.5); x.stroke(); } }
+    // 겁먹은 눈썹 (안쪽이 올라감)
+    x.strokeStyle = '#111'; x.lineWidth = 8; x.beginPath(); x.moveTo(ex + sx * (er + 8), ey - er - 2 + n * 1.5); x.lineTo(ex - sx * (er - 4), ey - er - 12 - n * 3); x.stroke();
+    // 눈물
+    if (n >= 4) { x.fillStyle = 'rgba(120,200,255,0.9)'; x.strokeStyle = 'rgba(40,110,200,0.9)'; x.lineWidth = 2; const w = n >= 5 ? 15 : 9; x.beginPath(); x.moveTo(ex - w, ey + er - 4); x.quadraticCurveTo(ex + sx * (n >= 5 ? 26 : 6), ey + 90, ex + sx * (n >= 5 ? 40 : 4) - w, 292); x.lineTo(ex + sx * (n >= 5 ? 40 : 4) + w, 292); x.quadraticCurveTo(ex + sx * (n >= 5 ? 30 : 8) + w, ey + 90, ex + w, ey + er - 4); x.fill(); x.stroke(); }
+  }
+  // 입
+  const my = 212, mw = 22 + n * 7, mh = ko ? 16 : n <= 1 ? 0 : 6 + n * 11;
+  if (mh === 0) { x.strokeStyle = '#111'; x.lineWidth = 6; x.beginPath(); x.moveTo(128 - mw, my); for (let i = 1; i <= 6; i++) x.lineTo(128 - mw + (i * mw) / 3, my + (i % 2 ? -6 : 6)); x.stroke(); }
+  else {
+    x.fillStyle = '#4a0f12'; x.strokeStyle = '#111'; x.lineWidth = 5; x.beginPath();
+    for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2, wob = 1 + (n >= 3 ? Math.sin(a * 9) * 0.06 : 0); const px = 128 + Math.cos(a) * mw * wob, py = my + Math.sin(a) * mh * wob; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#fff'; x.fillRect(128 - mw * 0.6, my - mh + 4, mw * 1.2, Math.min(9, mh * 0.3));
+    x.fillStyle = '#e0607a'; x.beginPath(); x.ellipse(128, my + mh * (ko ? 1.1 : 0.55), mw * 0.5, mh * (ko ? 0.9 : 0.4), 0, 0, 7); x.fill();
+  }
+  // 식은땀
+  x.fillStyle = 'rgba(140,210,255,0.95)'; x.strokeStyle = 'rgba(40,110,200,0.9)'; x.lineWidth = 2;
+  [[28, 60], [226, 48], [18, 140], [238, 150], [40, 20]].slice(0, ko ? 0 : n).forEach(([dx, dy]) => { x.beginPath(); x.moveTo(dx, dy - 15); x.quadraticCurveTo(dx + 11, dy + 4, dx, dy + 10); x.quadraticCurveTo(dx - 11, dy + 4, dx, dy - 15); x.fill(); x.stroke(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (faceTex[s] = t);
 }
 
 const people = [];
@@ -109,6 +152,11 @@ export function makeModelPerson(name, scale) {
   const dotL = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), dotMat), dotR = dotL.clone();
   if (name.startsWith('thug')) { chestL.add(dotL); chestR.add(dotR); }
 
+  // 표정 오버레이: 머리뼈에 붙어 함께 움직인다
+  const headB = B('Head');
+  const faceM = new THREE.Mesh(new THREE.PlaneGeometry(0.235 * t.H / 1.8, 0.275 * t.H / 1.8), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+  faceM.visible = false; faceM.renderOrder = 5;
+  if (headB) { headB.add(faceM); faceM.position.copy(headB.worldToLocal(t.face.clone())); faceM.quaternion.copy(headB.getWorldQuaternion(new THREE.Quaternion()).invert()); faceM.scale.setScalar(100); }
   // 차렷 자세를 기본 자세로
   aim(limbs.armL, REST_ARM[0]); aim(limbs.armR, REST_ARM[1]);
   const rest = bones.map((b) => ({ b, q: b.quaternion.clone(), p: b.position.clone() }));
@@ -125,6 +173,15 @@ export function makeModelPerson(name, scale) {
   const p = {
     group, pivot, body, head: B('Head'), headMat: mat, baseSkin: new THREE.Color(1, 1, 1), mouth: new THREE.Object3D(),
     armL: virt(), armR: virt(), legL: virt(), legR: virt(), handL, handR, chestL, chestR, dotL, dotR, phase: 0,
+    // 표정: null=평소, 0~1=공포 정도, 'ko'=기절
+    setFear(v) {
+      if (v == null) { faceM.visible = false; return; }
+      const s = v === 'ko' ? 'ko' : Math.max(1, Math.min(5, 1 + Math.floor(v * 4.999)));
+      if (faceM.userData.s !== s) { faceM.userData.s = s; faceM.material.map = fearTex(s); faceM.material.needsUpdate = true; }
+      faceM.visible = true;
+      const k = v === 'ko' ? 1 : 1 + v * 0.38 + Math.sin(performance.now() * 0.03) * 0.03 * v;
+      faceM.scale.setScalar(100 * k);
+    },
     model: true, _walk: null, _mixer: mixer, _limbs: limbs, _rest: rest, _restOf: restOf, _aim: aim, _was: false,
   };
   people.push(p);
